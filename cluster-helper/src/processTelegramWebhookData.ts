@@ -1,11 +1,9 @@
 import { isObjectOrArray } from 'senaev-utils/src/types/Object/Object';
-import { isString } from 'senaev-utils/src/utils/String/isString';
 import { TelegramMessage, TelegramUser } from 'senaev-utils/src/utils/TelegramApi/types';
 import type { JsonObject } from 'senaev-utils/src/types/Object/JsonObject';
 
 import { describeTelegramUpdate } from './describeTelegramUpdate';
 import {
-    DIARY_TRACKING_SENAEV_CHAT_ID,
     OBSIDIAN_TASKS_CHAT_ID,
     TG_CLUSTER_CHAT_ID,
     TG_SENAEV_COM_BOT_DIRECT_MESSAGE_WITH_OWNER_CHAT_ID,
@@ -21,8 +19,6 @@ import {
     TelegramCallbackQuery,
 } from './processMediaServerCallbackQuery';
 import { processMediaServerChatMessage } from './processMediaServerChatMessage';
-import { isDiaryTrackingItemButton } from './diaryTrackingItems/diaryTrackingItemsMessage';
-import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
 import { isNodeShellApprovalButton } from './nodeShell/approvalMessage';
 import { markUnknownApprovalMessage } from './nodeShell/markUnknownApprovalMessage';
 import type { NodeCommandRequests } from './nodeShell/nodeCommandRequests';
@@ -43,7 +39,6 @@ export async function processTelegramWebhookData({
     obsidianSyncApi,
     mediaWorkspaces,
     nodeCommandRequests,
-    diaryTrackingItemsReminder,
     trickyDadApis,
 }: {
     botUser: TelegramUser;
@@ -52,7 +47,6 @@ export async function processTelegramWebhookData({
     trickyDadApis: TrickyDadApis;
     mediaWorkspaces: readonly ConnectedMediaWorkspace[];
     nodeCommandRequests: Pick<NodeCommandRequests, 'decide'>;
-    diaryTrackingItemsReminder: Pick<DiaryTrackingItemsReminder, 'pressButton'>;
 }): Promise<void> {
     logger.info('👉 processTelegramWebhookData');
     const { callback_query, message } = update;
@@ -87,26 +81,6 @@ export async function processTelegramWebhookData({
             }
 
             throw new Error(`❌ Received Telegram callback query with unknown button data=[${data}] in owner direct message chat`);
-        }
-
-        if (chatIdStr === DIARY_TRACKING_SENAEV_CHAT_ID) {
-            logger.info({ callbackQueryId: callback_query.id }, '🆕 Received callback query in diary tracking chat');
-            const { id, data } = callback_query;
-
-            if (!isString(id)) {
-                throw new Error('❌ Telegram callback query in diary tracking chat has no id');
-            }
-
-            if (!isString(data) || !isDiaryTrackingItemButton(data)) {
-                throw new Error(`❌ Received Telegram callback query with unknown button data=[${String(data)}] in diary tracking chat`);
-            }
-
-            await diaryTrackingItemsReminder.pressButton({
-                id,
-                data,
-            });
-
-            return;
         }
 
         const mediaWorkspace = mediaWorkspaces.find(({ telegramChatId }) => telegramChatId === chatIdStr);

@@ -1,12 +1,9 @@
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
-import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
+import { dailyDateFromPath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import { previousDays } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
 import { REMINDERS_TIME_ZONE } from 'senaev-utils/src/obsidianVaultTools/vaultToolLimits';
 import { type DateString, todayDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { Milliseconds } from 'senaev-utils/src/types/Time/Milliseconds';
-import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
-import { readStatusResponse } from 'senaev-utils/src/utils/http/readStatusResponse/readStatusResponse';
-import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 
 import { logger } from '../logger';
 import type { VaultStore } from '../vault-store/VaultStore';
@@ -16,30 +13,23 @@ import { readDiaryTrackingItemsMessagePeopleOfDay } from './diaryTrackingItems';
 
 export const DIARY_TRACKING_ITEMS_RETRY_DELAY_MS: Milliseconds = 5_000;
 
-/** The note keeps the message id for good, so only today and yesterday are watched. */
-function watchedDays(): DateString[] {
-    const day = todayDateString(REMINDERS_TIME_ZONE);
-
-    return [
-        ...previousDays(day, 1),
-        day,
-    ];
-}
-
 /**
- * Reports each change of a daily note that has a diary tracking items message to cluster-helper, once
- * for each person with a message, so the message follows the scores set from anywhere, e.g. in Obsidian.
+ * Refreshes the reminder messages when a daily note changes through the vault store.
  *
  * The notes of today and yesterday are also reported once at the start, so a change missed while the
  * service was down catches up. A report of a message that is up to date changes nothing.
  */
-export function watchDiaryTrackingItemsMessages({ store, clusterHelper }: {
+export function watchDiaryTrackingItemsMessages({ store, noteChanged }: {
     store: Pick<VaultStore, 'createFileManagerForSource' | 'onChange'>;
-    clusterHelper: Pick<MtlsClient, 'fetch'>;
+    noteChanged: (date: DateString, people: readonly string[]) => Promise<void>;
 }): { stop: () => void } {
     const files = store.createFileManagerForSource('diary');
     const config = createVaultToolsConfig(files);
-    const changedDays = new Set(watchedDays());
+    const today = todayDateString(REMINDERS_TIME_ZONE);
+    const changedDays = new Set([
+        ...previousDays(today, 1),
+        today,
+    ]);
     let reporting = false;
     let stopped = false;
     let retryTimer: NodeJS.Timeout | undefined;
@@ -51,25 +41,8 @@ export function watchDiaryTrackingItemsMessages({ store, clusterHelper }: {
             execution: createCommandExecution(),
         });
 
-        // Each person apart, so a failed report does not hold back the others; the day is reported again
-        // when any failed, and a report of a message that is up to date changes nothing.
-        const reports = people.map(async (person) => {
-            const response = await clusterHelper.fetch('/diary-tracking-items/changed', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    date,
-                    person,
-                }),
-            });
-
-            await readStatusResponse(response);
-        });
-        const outcomes = await Promise.allSettled(reports);
-        const failure = outcomes.find((outcome) => outcome.status === 'rejected');
-
-        if (failure !== undefined) {
-            throw failure.reason;
+        if (people.length > 0) {
+            await noteChanged(date, people);
         }
     }
 
@@ -86,16 +59,11 @@ export function watchDiaryTrackingItemsMessages({ store, clusterHelper }: {
         for (const date of changedDays) {
             changedDays.delete(date);
 
-            if (!watchedDays().includes(date)) {
-                continue;
-            }
-
             try {
                 await reportDay(date);
-            } catch (error) {
+            } catch {
                 failedDays.push(date);
                 logger.warn({
-                    err: wrapError(error),
                     date,
                 }, '⚠️ Failed to report a change of the diary tracking items');
             }
@@ -114,9 +82,9 @@ export function watchDiaryTrackingItemsMessages({ store, clusterHelper }: {
     }
 
     const stopListening = store.onChange(({ path }) => {
-        const date = watchedDays().find((day) => dailyNotePath(day) === path);
+        const date = dailyDateFromPath(path);
 
-        if (date !== undefined) {
+        if (date !== null) {
             changedDays.add(date);
             void reportChangedDays();
         }

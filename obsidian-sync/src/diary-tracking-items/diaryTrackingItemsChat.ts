@@ -1,4 +1,3 @@
-import { wrapError } from 'senaev-utils/src/utils/Error/wrapError';
 import { answerTelegramCallbackQuery } from 'senaev-utils/src/utils/TelegramApi/answerTelegramCallbackQuery';
 import { createTelegramRichMessage } from 'senaev-utils/src/utils/TelegramApi/createTelegramRichMessage';
 import { deleteTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/deleteTelegramMessage';
@@ -8,7 +7,23 @@ import { logger } from '../logger';
 
 import type { DiaryTrackingItemsChat } from './diaryTrackingItemsReminder';
 
-/** A chat with the bot `token`: for the diary tracking items, the group chat of a person with the senaev.com bot. */
+export async function answerDiaryTrackingButton({
+    token, callbackQueryId, text,
+}: {
+    token: string; callbackQueryId: string; text: string | undefined;
+}): Promise<void> {
+    try {
+        await answerTelegramCallbackQuery({
+            token,
+            callbackQueryId,
+            ...(text !== undefined && { text }),
+        });
+    } catch {
+        logger.warn('⚠️ Failed to answer a diary tracking item button press');
+    }
+}
+
+/** A recipient's group chat with the diary tracking bot. */
 export function createDiaryTrackingItemsChat({ chatId, token }: { chatId: string; token: string }): DiaryTrackingItemsChat {
     return {
         send: ({ text, replyMarkup }) => createTelegramRichMessage({
@@ -33,17 +48,10 @@ export function createDiaryTrackingItemsChat({ chatId, token }: { chatId: string
             chatId,
             messageId,
         }),
-        answerButton: async (callbackQueryId, text) => {
-            await answerTelegramCallbackQuery({
-                token,
-                callbackQueryId,
-                ...(text !== undefined && { text }),
-            }).catch((error: unknown) => {
-                logger.warn({
-                    err: wrapError(error),
-                    callbackQueryId,
-                }, '⚠️ Failed to answer a diary tracking item button press');
-            });
-        },
+        answerButton: (callbackQueryId, text) => answerDiaryTrackingButton({
+            token,
+            callbackQueryId,
+            text,
+        }),
     };
 }

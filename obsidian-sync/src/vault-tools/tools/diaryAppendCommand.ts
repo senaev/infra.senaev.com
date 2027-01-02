@@ -1,4 +1,5 @@
 import type { CommandExecution } from 'senaev-utils/src/commands/CommandExecution';
+import { DIARY_TRACKING_DEFAULT_PERSON } from 'senaev-utils/src/obsidianDailyNotes/diaryTrackingSettings';
 import { createFileDiffAsync } from 'senaev-utils/src/files/createFileDiffAsync';
 import { assertWritableText } from 'senaev-utils/src/files/readTextFile';
 import { type ReminderSource } from 'senaev-utils/src/obsidianDailyNotes/dailyReminders';
@@ -123,7 +124,7 @@ export async function diaryAppendCommand(config: VaultToolsConfig, input: DiaryA
     });
 
     const recordDates = input.records.map(({ date }) => date);
-    const items = readTrackingItems(source);
+    const items = readTrackingItems(source).filter(({ person }) => person === DIARY_TRACKING_DEFAULT_PERSON);
     const tracking = await readOpenTracking(config, items, recordDates, execution);
 
     return {

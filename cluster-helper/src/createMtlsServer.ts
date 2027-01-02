@@ -5,15 +5,13 @@ import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/cre
 import type { FastifyRequestWithMtls } from 'senaev-utils/src/utils/mtls/registerMtlsAuthentication';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
-    ALERTMANAGER, N8N, OBSIDIAN_SYNC, TRAEFIK, VPN_SUBSCRIPTION,
+    ALERTMANAGER, N8N, TRAEFIK, VPN_SUBSCRIPTION,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 import { sendTelegramMessage } from 'senaev-utils/src/utils/TelegramApi/sendTelegramMessage';
 
 import type { AlertingHeartbeatMonitor } from './alerts/alertingHeartbeatMonitor';
 import { handleAlertmanagerWebhook } from './alerts/handleAlertmanagerWebhook';
 import { sendDailyOverview } from './dailyOverview/sendDailyOverview';
-import type { DiaryTrackingItemsReminder } from './diaryTrackingItems/diaryTrackingItemsReminder';
-import { registerDiaryTrackingItemsChangedRoute, registerSendDiaryTrackingItemsRoute } from './diaryTrackingItems/registerDiaryTrackingItemsRoutes';
 import { MEDIA_WORKSPACES, TG_TOKEN_SENAEV_COM_BOT } from './env';
 import type { GoogleCalendarApi } from './familyCalendar/googleCalendarApi';
 import type { JobSearchRound } from './jobSearchRound/jobSearchRound';
@@ -49,19 +47,17 @@ function getMediaWorkspaceOfCaller(
  * The routes for the services with a certificate of the internal CA. Only the services in
  * `ALLOWED_CALLERS` reach the server at all, and each group of routes below is a scope with an
  * allowlist of its one caller: Alertmanager cannot send arbitrary Telegram messages,
- * vpn-subscription cannot fake an alert, obsidian-sync can only report a changed daily note, and
+ * vpn-subscription cannot fake an alert, and
  * a media-server-helper can only write to the chat of its own media workspace.
  */
 export async function createMtlsServer({
-    credentials, alertingHeartbeatMonitor, obsidianSyncApi, familyCalendarApi, jobSearchRound, diaryTrackingItemsReminders, publicRoutes,
+    credentials, alertingHeartbeatMonitor, obsidianSyncApi, familyCalendarApi, jobSearchRound, publicRoutes,
 }: {
     credentials: Signal<TlsCredentials>;
     alertingHeartbeatMonitor: Pick<AlertingHeartbeatMonitor, 'recordHeartbeat'>;
     obsidianSyncApi: Pick<ObsidianSyncApi, 'getMilestones'>;
     familyCalendarApi: Pick<GoogleCalendarApi, 'listEvents'>;
     jobSearchRound: Pick<JobSearchRound, 'start'>;
-    /** One reminder for each person, each in the chat of the person. */
-    diaryTrackingItemsReminders: readonly Pick<DiaryTrackingItemsReminder, 'person' | 'send' | 'noteChanged'>[];
     /** The routes of the public hosts (`createPublicRoutes`), which Traefik forwards. */
     publicRoutes: FastifyPluginAsync;
 }) {
@@ -177,11 +173,6 @@ export async function createMtlsServer({
         });
 
         registerJobSearchRoundRoute(scope, jobSearchRound);
-        registerSendDiaryTrackingItemsRoute(scope, diaryTrackingItemsReminders);
-    });
-
-    await createMtlsScopeForFastifyServer(server, [OBSIDIAN_SYNC], (scope) => {
-        registerDiaryTrackingItemsChangedRoute(scope, diaryTrackingItemsReminders);
     });
 
     // Every public host. Its routes check the end user themselves (OAuth, secret tokens), and

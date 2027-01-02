@@ -6,11 +6,6 @@ import { getObjectKeys } from '../utils/Object/getObjectKeys/getObjectKeys';
 
 import type { DiaryCheckExplanation } from './diaryCheckNote';
 
-/**
- * The evening Telegram message that asks for today's diary tracking items. cluster-helper sends and edits
- * it; obsidian-sync keeps its id in the daily note and reports the changes of that note.
- */
-
 const MESSAGE_PROPERTY_PREFIX = 'telegram_diary_tracking_items_message-';
 
 /** The frontmatter property of the daily note with the id of the Telegram message of `person`. */
@@ -39,7 +34,7 @@ export type DiaryTrackingItemState = {
     | { kind: 'score'; value: Integer | null }
 );
 
-/** A score definition returned by obsidian-sync. The prose preserves the note's Markdown formatting. */
+/** A score definition with the note's Markdown formatting preserved. */
 export type DiaryScoreExplanation = {
     name: string;
     description: string;
@@ -49,12 +44,12 @@ export type DiaryScoreExplanation = {
     guidance: string;
 };
 
-/** What the note of an item says about it, the answer of obsidian-sync's `GET /diary-tracking-items/explanation`. */
+/** What the note of an item says about it. */
 export type DiaryTrackingItemExplanation =
     | { kind: 'check' } & DiaryCheckExplanation
     | { kind: 'score' } & DiaryScoreExplanation;
 
-/** The checks and scores of a day and its message, the answer of obsidian-sync's `GET /diary-tracking-items`. */
+/** The checks and scores of a day and its message. */
 export type DiaryTrackingItemsState = {
     date: DateString;
     /** The id of the Telegram message, or `null` when there is none. */

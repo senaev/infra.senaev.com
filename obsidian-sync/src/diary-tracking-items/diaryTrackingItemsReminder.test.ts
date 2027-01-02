@@ -97,7 +97,7 @@ function setUpDay({
             },
         ],
     });
-    const reminder = createDiaryTrackingItemsReminder({
+    const reminder = reminderFor({
         person: 'senaev',
         vault,
         chat,
@@ -106,6 +106,44 @@ function setUpDay({
     return {
         vault,
         reminder,
+    };
+}
+
+function reminderFor({
+    person, vault, chat: reminderChat,
+}: {
+    person: string;
+    vault: ReturnType<typeof createFakeVault>;
+    chat: DiaryTrackingItemsChat;
+}) {
+    const reminder = createDiaryTrackingItemsReminder(vault);
+    const recipient = {
+        person,
+        chat: reminderChat,
+    };
+
+    return {
+        send: async (date: typeof DATE) => {
+            const [status] = await reminder.send(date, [recipient]);
+
+            return {
+                date,
+                status,
+            };
+        },
+        pressButton: ({
+            id, data, messageId = vault.state().messageId ?? 77,
+        }: {
+            id: string;
+            data: string;
+            messageId?: PositiveInteger;
+        }) => reminder.pressButton({
+            id,
+            data,
+            messageId,
+            recipient,
+        }),
+        noteChanged: (date: typeof DATE) => reminder.noteChanged(date, recipient),
     };
 }
 
@@ -128,7 +166,7 @@ describe('a reminder of another person', () => {
                 },
             ],
         });
-        const reminder = createDiaryTrackingItemsReminder({
+        const reminder = reminderFor({
             person: 'wife',
             vault,
             chat,
@@ -202,7 +240,7 @@ describe('send', () => {
             return Promise.resolve();
         });
 
-        const reminder = createDiaryTrackingItemsReminder({
+        const reminder = reminderFor({
             person: 'senaev',
             vault,
             chat,
@@ -236,7 +274,7 @@ describe('send', () => {
             messageId: null,
             items: [],
         });
-        const reminder = createDiaryTrackingItemsReminder({
+        const reminder = reminderFor({
             person: 'senaev',
             vault,
             chat,
@@ -273,7 +311,7 @@ describe('send', () => {
         vault.setDiaryTrackingItemsMessage.mockRejectedValueOnce(new Error('conflict'));
         const sending = reminder.send(DATE);
 
-        await expect(sending).rejects.toThrow('conflict');
+        await expect(sending).resolves.toMatchObject({ status: 'failed' });
         expect(chat.delete).toHaveBeenCalledExactlyOnceWith(77);
     });
 
@@ -315,13 +353,13 @@ describe('send', () => {
         });
         const sending = reminder.send(DATE);
 
-        await expect(sending).rejects.toThrow('socket hang up');
+        await expect(sending).resolves.toMatchObject({ status: 'failed' });
         expect(chat.delete).not.toHaveBeenCalled();
     });
 });
 
 describe('pressButton', () => {
-    it('sets the score, shows its value in the message and answers the press', async () => {
+    it('sets the score and answers the press without a direct message edit', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
@@ -332,21 +370,17 @@ describe('pressButton', () => {
             id: 'press-1',
             data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
-        const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
-
         expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
             date: DATE,
             id: MOOD,
             value: 8,
         });
-        expect(chat.edit).toHaveBeenCalledOnce();
-        expect(keyboard).toHaveLength(4);
-        expect(keyboard?.[0]?.[0]?.text).toBe('✅ Mood: 8/10');
-        expect(keyboard?.[1]?.[0]?.text).toBe('Energy');
+        expect(vault.getDiaryTrackingItems).toHaveBeenCalledOnce();
+        expect(chat.edit).not.toHaveBeenCalled();
         expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '✅ 8');
     });
 
-    it('clears a set score by its button and shows its values again', async () => {
+    it('shows the available values when the watcher refreshes a cleared score', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: 8,
@@ -357,6 +391,7 @@ describe('pressButton', () => {
             id: 'press-1',
             data: `diary-tracking-item:${DATE}:s:mood:-`,
         });
+        await reminder.noteChanged(DATE);
         const keyboard = chat.edit.mock.calls[0]?.[1].replyMarkup.inline_keyboard;
 
         expect(vault.setDiaryTrackingItem).toHaveBeenCalledExactlyOnceWith({
@@ -493,6 +528,7 @@ describe('pressButton', () => {
                 data: `diary-tracking-item:${DATE}:s:mood:8`,
             }),
         ]);
+        await reminder.noteChanged(DATE);
 
         expect(chat.edit).toHaveBeenCalledTimes(2);
         const [
@@ -539,27 +575,21 @@ describe('pressButton', () => {
         expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
 
-    it.each([
-        // The button data before the kind letter was added.
-        `diary-tracking-item:${DATE}:mood:8`,
-        `diary-tracking-item:${DATE}:s:mood:11`,
-    ])('draws the message of the day again for the unreadable button %s and sets nothing', async (data) => {
+    it('rejects a valid button from a different message', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
-            energy: 4,
+            energy: null,
         });
 
         await reminder.pressButton({
             id: 'press-1',
-            data,
+            data: `diary-tracking-item:${DATE}:s:mood:8`,
+            messageId: 76,
         });
 
-        const state = vault.state();
-        const redrawn = formatDiaryTrackingItemsMessage(state, undefined);
-
-        expect(chat.edit).toHaveBeenCalledExactlyOnceWith(77, redrawn);
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'This reminder was outdated and is updated now. Press the button again.');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'This item is no longer available on the reminder');
+        expect(chat.edit).not.toHaveBeenCalled();
         expect(vault.setDiaryTrackingItem).not.toHaveBeenCalled();
     });
 
@@ -578,11 +608,11 @@ describe('pressButton', () => {
             data: `diary-tracking-item:${DATE}:s:mood:8`,
         });
 
-        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', '❌ "diary_score-senaev-mood" is not a diary tracking item of 2026-12-13');
+        expect(chat.answerButton).toHaveBeenCalledExactlyOnceWith('press-1', 'Could not complete the button action. Try again.');
         expect(chat.edit).not.toHaveBeenCalled();
     });
 
-    it('handles two quick presses one after another, so the message ends with the newer state', async () => {
+    it('shows both values when the watcher refreshes after two quick presses', async () => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
@@ -599,11 +629,12 @@ describe('pressButton', () => {
                 data: `diary-tracking-item:${DATE}:s:energy:2`,
             }),
         ]);
+        await reminder.noteChanged(DATE);
 
         const lastKeyboard = chat.edit.mock.lastCall?.[1].replyMarkup.inline_keyboard;
         const labels = lastKeyboard?.map((row) => row.map((button) => button.text));
 
-        expect(chat.edit).toHaveBeenCalledTimes(2);
+        expect(chat.edit).toHaveBeenCalledOnce();
         expect(labels).toEqual([
             ['✅ Mood: 8/10'],
             ['✅ Energy: 2/10'],
@@ -640,13 +671,16 @@ describe('noteChanged', () => {
         expect(chat.edit).not.toHaveBeenCalled();
     });
 
-    it('leaves alone a message that the owner deleted in Telegram, and sends no new one', async () => {
+    it.each([
+        'message to edit not found',
+        'message can\'t be edited',
+    ])('stops refreshing when Telegram says %s', async (description) => {
         const { vault, reminder } = setUpDay({
             messageId: 77,
             mood: null,
             energy: null,
         });
-        const error = new Error('Bad Request: message to edit not found');
+        const error = new Error(`Bad Request: ${description}`);
 
         chat.edit.mockRejectedValueOnce(error);
 

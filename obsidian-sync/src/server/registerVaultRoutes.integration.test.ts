@@ -8,10 +8,10 @@ import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { createTestCa, issueTestCertificate } from 'senaev-utils/src/utils/mtls/testPki';
 import { parseTlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 import {
-    afterAll, beforeAll, describe, expect, it,
+    afterAll, beforeAll, describe, expect, it, vi,
 } from 'vitest';
 import {
-    CLUSTER_HELPER, NEXTJS_APP, TRAEFIK, VMAGENT,
+    CLUSTER_HELPER, N8N, NEXTJS_APP, TRAEFIK, VMAGENT,
 } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
 
 import { OBSIDIAN_VAULT_PATH } from '../env';
@@ -61,28 +61,15 @@ const PROTECTED_REQUESTS = [
     },
 ] as const;
 
-// Without a valid body or date, so each route answers 400 without reading the vault.
-const DIARY_TRACKING_ITEMS_REQUESTS = [
-    {
-        method: 'GET',
-        path: '/diary-tracking-items?date=not-a-day',
-    },
-    {
-        method: 'GET',
-        path: '/diary-tracking-items/explanation',
-    },
-    {
-        method: 'POST',
-        path: '/diary-tracking-items/value',
-    },
-    {
-        method: 'PUT',
-        path: '/diary-tracking-items/message',
-    },
-] as const;
+const DIARY_REMINDER_PATH = '/diary-tracking-items/send';
+const sendDiaryTrackingReminder = vi.fn().mockResolvedValue([
+    'sent',
+    'sent',
+]);
 
 let server: FastifyInstance;
 let allowedClient: MtlsClient;
+let n8nClient: MtlsClient;
 let nextjsAppClient: MtlsClient;
 let otherServiceClient: MtlsClient;
 let vmagentClient: MtlsClient;
@@ -112,6 +99,7 @@ beforeAll(async () => {
         index,
         syncMetrics: createSyncMetrics(),
         syncToken: 'secret',
+        sendDiaryTrackingReminder,
     });
     await server.listen({
         port: 0,
@@ -124,6 +112,11 @@ beforeAll(async () => {
         ca,
         origin,
         dnsName: CLUSTER_HELPER,
+    });
+    n8nClient = await createTestMtlsClient({
+        ca,
+        origin,
+        dnsName: N8N,
     });
     nextjsAppClient = await createTestMtlsClient({
         ca,
@@ -150,6 +143,7 @@ beforeAll(async () => {
 afterAll(async () => {
     await Promise.all([
         allowedClient.close(),
+        n8nClient.close(),
         otherServiceClient.close(),
         vmagentClient.close(),
         nextjsAppClient.close(),
@@ -194,7 +188,10 @@ describe('sync routes on the same listener', () => {
 
     it.each([
         ...PROTECTED_REQUESTS,
-        ...DIARY_TRACKING_ITEMS_REQUESTS,
+        {
+            method: 'POST',
+            path: DIARY_REMINDER_PATH,
+        },
         {
             method: 'GET',
             path: '/metrics',
@@ -262,27 +259,45 @@ describe('protected vault routes', () => {
     });
 });
 
-describe('diary tracking items routes on the same listener', () => {
-    it.each(DIARY_TRACKING_ITEMS_REQUESTS)('let cluster-helper through to the route: $method $path', async ({ method, path }) => {
-        const response = await allowedClient.fetch(path, { method });
+describe('daily diary reminder', () => {
+    it('sends one batch for n8n', async () => {
+        const response = await n8nClient.fetch(DIARY_REMINDER_PATH, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date: '2026-12-13' }),
+        });
+
+        expect(response.status).toBe(200);
+        const result = await response.json() as unknown;
+
+        expect(result).toEqual({
+            status: 'ok',
+            date: '2026-12-13',
+            results: [
+                'sent',
+                'sent',
+            ],
+        });
+        expect(sendDiaryTrackingReminder).toHaveBeenCalledExactlyOnceWith('2026-12-13');
+    });
+
+    it('rejects n8n requests without a date', async () => {
+        const response = await n8nClient.fetch(DIARY_REMINDER_PATH, { method: 'POST' });
 
         expect(response.status).toBe(400);
     });
 
-    it.each(DIARY_TRACKING_ITEMS_REQUESTS)('refuse vmagent, nextjs-app and another service: $method $path', async ({ method, path }) => {
-        const responses = await Promise.all([
-            vmagentClient.fetch(path, { method }),
-            nextjsAppClient.fetch(path, { method }),
-            otherServiceClient.fetch(path, { method }),
-        ]);
+    it('refuses other clients', async () => {
+        for (const client of [
+            allowedClient,
+            vmagentClient,
+            nextjsAppClient,
+            otherServiceClient,
+        ]) {
+            const response = await client.fetch(DIARY_REMINDER_PATH, { method: 'POST' });
 
-        const statuses = responses.map((response) => response.status);
-
-        expect(statuses).toEqual([
-            403,
-            403,
-            403,
-        ]);
+            expect(response.status).toBe(403);
+        }
     });
 });
 

@@ -8,7 +8,7 @@
 # Telegram token is injected from Vault at import time (never committed).
 # Imports are idempotent (stable entity IDs are overwritten in place).
 #
-# n8n calls cluster-helper on its mTLS port with the "SSL Certificates"
+# n8n calls internal services on their mTLS port with the "SSL Certificates"
 # credential cluster-helper-mtls. Its fields stay empty in the db: the
 # push-client-certificate sidecar pushes the files of the cert-manager Secret
 # n8n-tls into n8n's credential overwrite endpoint at start and on renewal, and
@@ -129,7 +129,7 @@ spec:
               n8n import:credentials --input="$WORKDIR/telegram.json"
               rm -f "$WORKDIR/telegram.json"
 
-              # The client certificate for cluster-helper, with empty fields:
+              # The n8n client certificate, with empty fields:
               # n8n fills them from the overwrite that the sidecar pushes.
               # The import also empties the fields of an older copy.
               echo '[{"id":"cluster-helper-mtls","name":"cluster-helper mTLS (provisioned)","type":"httpSslAuth","data":{"ca":"","cert":"","key":""}}]' \
@@ -233,6 +233,8 @@ spec:
               value: {{ .Values.global.telegramSenaevComBotDirectMessageWithOwnerChatId | quote }}
             - name: CLUSTER_HELPER_URL
               value: {{ include "internalMtls.url" (dict "service" "cluster-helper" "namespace" .Release.Namespace) }}
+            - name: OBSIDIAN_SYNC_URL
+              value: {{ include "internalMtls.url" (dict "service" "obsidian-sync" "namespace" .Release.Namespace) }}
             # Allow workflow expressions to read env vars (e.g.
             # {{`{{ $env.TG_CLUSTER_CHAT_ID }}`}}). n8n blocks this by default.
             - name: N8N_BLOCK_ENV_ACCESS_IN_NODE

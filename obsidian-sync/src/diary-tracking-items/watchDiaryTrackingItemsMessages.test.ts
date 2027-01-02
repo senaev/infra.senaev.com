@@ -4,7 +4,6 @@ import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecuti
 import { hashContent } from 'senaev-utils/src/files/contentHash';
 import { dailyNotePath } from 'senaev-utils/src/obsidianDailyNotes/dailyNoteTemplate';
 import type { DateString } from 'senaev-utils/src/types/Time/DateString/DateString';
-import type { MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
     afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -27,17 +26,7 @@ const NOTE_WITH_BROKEN_FRONTMATTER = dailyNoteWith('diary_score-senaev-mood: [\n
 
 let vault: TestVault | undefined;
 let watch: { stop: () => void } | undefined;
-let clusterHelper: { fetch: ReturnType<typeof vi.fn<MtlsClient['fetch']>> };
-
-function okResponse(): Response {
-    const body = JSON.stringify({ status: 'ok' });
-
-    return new Response(body, { status: 200 });
-}
-
-function downResponse(): Response {
-    return new Response('cluster-helper is down', { status: 502 });
-}
+let noteChanged: ReturnType<typeof vi.fn<(date: DateString, people: readonly string[]) => Promise<void>>>;
 
 /** Turns of the event loop that the work on the in-memory vault needs at most, with room to spare. */
 const TURNS = 50;
@@ -65,7 +54,7 @@ async function startWatch({ today, yesterday }: { today: string; yesterday: stri
     });
     watch = watchDiaryTrackingItemsMessages({
         store: vault.store,
-        clusterHelper,
+        noteChanged,
     });
     await settle();
 
@@ -97,23 +86,20 @@ async function change({
     await settle();
 }
 
-/** The reports that cluster-helper got, in order. */
-function reports(): { date: DateString; person: string }[] {
-    return clusterHelper.fetch.mock.calls.map(([
-        path,
-        init,
-    ]) => {
-        expect(path).toBe('/diary-tracking-items/changed');
-
-        const text = String(init?.body);
-
-        return JSON.parse(text) as { date: DateString; person: string };
-    });
+function reports() {
+    return noteChanged.mock.calls.flatMap(([
+        date,
+        people,
+    ]) => people.map((person) => {
+        return {
+            date,
+            person,
+        };
+    }));
 }
 
-/** The dates that cluster-helper was told about, in order. */
 function notified(): DateString[] {
-    return reports().map(({ date }) => date);
+    return noteChanged.mock.calls.map(([date]) => date);
 }
 
 beforeEach(() => {
@@ -129,13 +115,7 @@ beforeEach(() => {
             'clearTimeout',
         ],
     });
-    clusterHelper = {
-        fetch: vi.fn<MtlsClient['fetch']>(() => {
-            const response = okResponse();
-
-            return Promise.resolve(response);
-        }),
-    };
+    noteChanged = vi.fn<(date: DateString, people: readonly string[]) => Promise<void>>().mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -162,7 +142,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
         ]);
     });
 
-    it('reports a note once for each person with a message', async () => {
+    it('reports a note once with every person who has a message', async () => {
         await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
             today: dailyNoteWith('diary_score-senaev-mood:\ndiary_score-wife-mood:\ntelegram_diary_tracking_items_message-senaev: 77\ntelegram_diary_tracking_items_message-wife: 78\n'),
@@ -182,14 +162,8 @@ describe('watchDiaryTrackingItemsMessages', () => {
         ]);
     });
 
-    it('reports the other people of a note when the report of one fails, and that one again later', async () => {
-        clusterHelper.fetch.mockImplementation((_path, init) => {
-            const text = String(init?.body);
-            const { person } = JSON.parse(text) as { person: string };
-            const response = person === 'wife' ? downResponse() : okResponse();
-
-            return Promise.resolve(response);
-        });
+    it('retries a failed refresh with everyone from the note', async () => {
+        noteChanged.mockRejectedValueOnce(new Error('Telegram unavailable'));
         await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
             today: dailyNoteWith('telegram_diary_tracking_items_message-wife: 78\ntelegram_diary_tracking_items_message-senaev: 77\n'),
@@ -240,7 +214,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
         ]);
     });
 
-    it('does not report a change of a note without a message or of an older day', async () => {
+    it('reports an older daily note when it changes and skips notes without a message', async () => {
         const testVault = await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
             today: NOTE_WITHOUT_MESSAGE,
@@ -259,7 +233,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
 
         const dates = notified();
 
-        expect(dates).toEqual([]);
+        expect(dates).toEqual([BEFORE_YESTERDAY]);
     });
 
     it('does not report a deleted note', async () => {
@@ -268,7 +242,7 @@ describe('watchDiaryTrackingItemsMessages', () => {
             today: NOTE_WITH_MESSAGE,
         });
 
-        clusterHelper.fetch.mockClear();
+        noteChanged.mockClear();
         await config.files.write({
             writes: [
                 {
@@ -286,11 +260,10 @@ describe('watchDiaryTrackingItemsMessages', () => {
         expect(dates).toEqual([]);
     });
 
-    it('reports again after a delay when cluster-helper failed, until it gets the report', async () => {
-        const first = downResponse();
-        const second = downResponse();
+    it('reports again after a delay when refresh failed, until it gets the report', async () => {
+        const error = new Error('Telegram unavailable');
 
-        clusterHelper.fetch.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+        noteChanged.mockRejectedValueOnce(error).mockRejectedValueOnce(error);
         await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
             today: NOTE_WITH_MESSAGE,
@@ -311,11 +284,10 @@ describe('watchDiaryTrackingItemsMessages', () => {
         ]);
     });
 
-    it('stops reporting a failed day once it is older than yesterday', async () => {
-        const down = downResponse();
+    it('retries a failed day after it becomes older than yesterday', async () => {
         const tomorrow = new Date(`2026-12-14${MIDDAY}`);
 
-        clusterHelper.fetch.mockResolvedValueOnce(down);
+        noteChanged.mockRejectedValueOnce(new Error('Telegram unavailable'));
         await startWatch({
             yesterday: NOTE_WITH_MESSAGE,
             today: NOTE_WITHOUT_MESSAGE,
@@ -325,7 +297,10 @@ describe('watchDiaryTrackingItemsMessages', () => {
 
         const dates = notified();
 
-        expect(dates).toEqual([YESTERDAY]);
+        expect(dates).toEqual([
+            YESTERDAY,
+            YESTERDAY,
+        ]);
     });
 
     it('reports the other day when one note cannot be read, and that one once it is fixed', async () => {
@@ -351,9 +326,9 @@ describe('watchDiaryTrackingItemsMessages', () => {
     });
 
     it('reports several changes during a report once after it', async () => {
-        const report = Promise.withResolvers<Response>();
+        const report = Promise.withResolvers<void>();
 
-        clusterHelper.fetch.mockReturnValueOnce(report.promise);
+        noteChanged.mockReturnValueOnce(report.promise);
         const testVault = await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
             today: NOTE_WITH_MESSAGE,
@@ -370,9 +345,8 @@ describe('watchDiaryTrackingItemsMessages', () => {
             content: NOTE_WITH_MESSAGE,
         });
         const during = notified();
-        const response = okResponse();
 
-        report.resolve(response);
+        report.resolve();
         await settle();
 
         const dates = notified();
@@ -385,17 +359,16 @@ describe('watchDiaryTrackingItemsMessages', () => {
     });
 
     it('reports nothing after the stop, not even a report that failed', async () => {
-        const report = Promise.withResolvers<Response>();
+        const report = Promise.withResolvers<void>();
 
-        clusterHelper.fetch.mockReturnValueOnce(report.promise);
+        noteChanged.mockReturnValueOnce(report.promise);
         const testVault = await startWatch({
             yesterday: NOTE_WITHOUT_MESSAGE,
             today: NOTE_WITH_MESSAGE,
         });
-        const down = downResponse();
 
         watch?.stop();
-        report.resolve(down);
+        report.reject(new Error('Telegram unavailable'));
         await settle();
         await passRetryDelay();
         await change({
