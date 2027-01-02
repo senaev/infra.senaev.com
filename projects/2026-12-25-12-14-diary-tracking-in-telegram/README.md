@@ -131,9 +131,9 @@ in cluster-helper (a Vault key with the wife's name, or an obsidian-sync route t
 ### The owner's decisions (2027-01-02)
 
 - A new Telegram bot, used only by obsidian-sync. Its token is in Vault `senaev-com-kv`, key
-  `TG_TOKEN_DIARY_TRACKING_BOT` (the owner created it on 2027-01-02). The owner adds the bot to both
-  groups (the group of `senaev` and the group of the wife); it needs no admin rights: presses on its own
-  buttons reach it. Before the reminder step, ask the owner whether the bot is in both groups.
+  `TG_TOKEN_DIARY_TRACKING_BOT` (the owner created it on 2027-01-02). The bot is in both groups (the
+  group of `senaev` and the group of the wife) since 2027-01-02, without admin rights: presses on its own
+  buttons reach it.
 - obsidian-sync gets the updates by long polling, not by a webhook.
 - A person is a note named `@<person>.md` with the property `diary_tracking-telegram_chat_id` (the
   owner confirmed the name and the property on 2027-01-02), the id
