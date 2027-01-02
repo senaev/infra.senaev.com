@@ -1,5 +1,17 @@
 # Worklog
 
+## 2027-01-02 11:25 — Prepare the live test and preview the property rename
+
+The reminder cutover merged in [#861](https://github.com/senaev/infra.senaev.com/pull/861/changes).
+Both private person bindings and the new bot's membership of both groups were verified.
+The live test at 20:00 Europe/Madrid on 2027-01-03 still needs to confirm both reminder
+deliveries, button writes, and the message refresh from the vault watcher.
+
+A read-only preview found 18 unique IDs across 3 score definitions and 15 check definitions.
+It found 425 value keys and 14 message-ID keys across 32 daily notes dated 2026-12-01 through
+2027-01-02, with zero proposed key collisions in that window. Run the full-vault preview
+before applying the rename.
+
 ## 2027-01-02 10:34 — Use the item ID in daily value keys
 
 The owner clarified in chat that check and score definitions use distinct item IDs.
