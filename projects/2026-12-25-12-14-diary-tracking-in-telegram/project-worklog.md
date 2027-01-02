@@ -1,5 +1,12 @@
 # Worklog
 
+## 2027-01-02 10:34 — Use the item ID in daily value keys
+
+The owner clarified in chat that check and score definitions use distinct item IDs.
+The eventual daily value key is `diary_tracking-<person>-<id>`, for example
+`diary_tracking-senaev-mood`. The item note defines the type and lists its people
+separately. Verify the shared ID namespace before migrating the vault.
+
 ## 2027-01-02 10:02 — Make the diary-tracking property names consistent
 
 The owner asked to make the `diary_tracking-` prefix consistent across the project's
