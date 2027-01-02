@@ -130,19 +130,20 @@ in cluster-helper (a Vault key with the wife's name, or an obsidian-sync route t
 
 ### The owner's decisions (2027-01-02)
 
-- A new Telegram bot, used only by obsidian-sync. The owner creates it, adds it to both groups (the
-  group of `senaev` and the group of the wife) and stores its token in Vault `senaev-com-kv`, key
-  `TG_TOKEN_DIARY_TRACKING_BOT`. The bot needs no admin rights: presses on its own buttons reach it.
-  Check with the owner that the key exists before the step that reads it.
+- A new Telegram bot, used only by obsidian-sync. Its token is in Vault `senaev-com-kv`, key
+  `TG_TOKEN_DIARY_TRACKING_BOT` (the owner created it on 2027-01-02). The owner adds the bot to both
+  groups (the group of `senaev` and the group of the wife); it needs no admin rights: presses on its own
+  buttons reach it. Before the reminder step, ask the owner whether the bot is in both groups.
 - obsidian-sync gets the updates by long polling, not by a webhook.
-- A person is a note named `@<person>.md` with the property `diary_tracking-telegram_chat_id`, the id
+- A person is a note named `@<person>.md` with the property `diary_tracking-telegram_chat_id` (the
+  owner confirmed the name and the property on 2027-01-02), the id
   of the person's group. The name without `@` is the person of the value properties
   (`diary_score-<person>-<name>`), so it must pass `isDiaryName`
   (`senaev-utils/src/obsidianDailyNotes/diaryScores.ts`). The notes are `_people/@senaev.md` and
   `_people/@<wife>.md`. A note like `@<first>-<last>.md` cannot be a person (`-` separates the parts of a
   property), but only notes with the chat property are read, so this does not matter. A note with the
   property and an invalid name is reported like an invalid item note (`onInvalid`, a warning log).
-- The chat ids then leave the repository: `diaryTrackingSenaevChatId` and `diaryTrackingWifeChatId` in
+- The chat ids leave the Helm chart and the repository (confirmed by the owner on 2027-01-02): `diaryTrackingSenaevChatId` and `diaryTrackingWifeChatId` in
   `provisioning/helm/global-values.yaml`, `DIARY_TRACKING_SENAEV_CHAT_ID` and
   `DIARY_TRACKING_WIFE_CHAT_ID` in `provisioning/helm/senaev-com/templates/cluster-helper.yaml` and
   `cluster-helper/src/env.ts`, and their entries in `cluster-helper/src/ignoredChatsWhitelist.ts`.
@@ -219,7 +220,7 @@ Each step is one pull request, up to about 250 changed lines; split a larger one
 - [ ] **The bot token in obsidian-sync.** `TG_TOKEN_DIARY_TRACKING_BOT` from the secret
   `senaev-com-kv-secrets` as an env var of obsidian-sync (`provisioning/helm/senaev-com/templates/obsidian-sync.yaml`,
   like the keys of cluster-helper in `cluster-helper.yaml`; check that `external-secret.yaml` maps the
-  key), read with `requireEnv` in obsidian-sync. Needs the owner's Vault key first.
+  key), read with `requireEnv` in obsidian-sync. The Vault key exists.
 - [ ] **The reminder in obsidian-sync.** In obsidian-sync:
   - A `DiaryTrackingItemsVault` over the local vault (the functions of `diaryTrackingItems.ts` and the
     daily note creation of `registerDailyNoteRoutes.ts`), and a `DiaryTrackingItemsChat` for the new bot
@@ -235,9 +236,9 @@ Each step is one pull request, up to about 250 changed lines; split a larger one
     `senaev-utils/src/utils/mtls/MTLS_CLIENTS` to a new caller list in `src/server/MTLS_CLIENTS.ts`),
     with the same answer as the route of cluster-helper. n8n needs the URL of obsidian-sync (an env var
     like `CLUSTER_HELPER_URL` in `n8n.yaml`); change the workflow to call it and update its test.
-  - Cut over on a day boundary: the new bot cannot edit the messages of the old bot, so the day of the
-    switch keeps its old message (its buttons stop working), and the next day's message comes from the
-    new bot. The reminder of the wife starts with this step: her first message at the next 20:00.
+  - The day of the switch needs no care (the owner's decision of 2027-01-02): the new bot cannot edit
+    the messages of the old bot, so that day's old message keeps buttons that no longer work, and that
+    is accepted. The reminder of the wife starts with this step: her first message at the next 20:00.
   - Verify after the deploy: the logs of obsidian-sync (polling started, no errors), a message in each
     group at 20:00, a press in each group sets the value in the daily note and edits the message, a
     change in Obsidian edits the message.
