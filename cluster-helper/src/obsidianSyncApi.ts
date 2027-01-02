@@ -154,8 +154,13 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     }
 
     /** The diary tracking items of the daily note of `date` and the id of its message. */
-    async function getDiaryTrackingItems(date: DateString): Promise<DiaryTrackingItemsState> {
-        const response = await fetchObsidianSync(`/diary-tracking-items?date=${encodeURIComponent(date)}`);
+    /** The items of `person` that the daily note of `date` has, and the id of their message. */
+    async function getDiaryTrackingItems({ date, person }: { date: DateString; person: string }): Promise<DiaryTrackingItemsState> {
+        const query = new URLSearchParams({
+            date,
+            person,
+        });
+        const response = await fetchObsidianSync(`/diary-tracking-items?${query}`);
         const body = await readStatusResponse(response).catch((error: unknown) => {
             throw new Error(`Failed to read the diary tracking items: ${stringifyUnknownError(error)}`, { cause: error });
         });
@@ -201,7 +206,7 @@ export function createObsidianSyncApi(client: Pick<MtlsClient, 'fetch'>) {
     }
 
     /** Keeps the id of the diary tracking items message in the daily note of `date`. */
-    async function setDiaryTrackingItemsMessage(message: { date: DateString; messageId: PositiveInteger }): Promise<void> {
+    async function setDiaryTrackingItemsMessage(message: { date: DateString; person: string; messageId: PositiveInteger }): Promise<void> {
         const response = await fetchObsidianSync('/diary-tracking-items/message', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },

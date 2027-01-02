@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { createCommandExecution } from 'senaev-utils/src/commands/CommandExecution';
 import { isDateString } from 'senaev-utils/src/types/Time/DateString/DateString';
 import type { DiaryTrackingValue } from 'senaev-utils/src/obsidianDailyNotes/diaryTracking';
+import { isDiaryName } from 'senaev-utils/src/obsidianDailyNotes/diaryScores';
 import { isBoolean } from 'senaev-utils/src/types/Boolean';
 import { isObject } from 'senaev-utils/src/types/Object/Object';
 import { isNumber } from 'senaev-utils/src/types/Number/Number';
@@ -30,11 +31,11 @@ export function registerDiaryTrackingItemsRoutes(
     server: Pick<FastifyInstance, 'get' | 'post' | 'put'>,
     config: VaultToolsConfig
 ): void {
-    server.get<{ Querystring: { date?: string } }>('/diary-tracking-items', async (request, reply) => {
-        const { date } = request.query;
+    server.get<{ Querystring: { date?: string; person?: string } }>('/diary-tracking-items', async (request, reply) => {
+        const { date, person } = request.query;
 
-        if (!isDateString(date)) {
-            return sendBadRequest(reply, 'Query parameter "date" must be a day in YYYY-MM-DD format');
+        if (!isDateString(date) || !isDiaryName(person)) {
+            return sendBadRequest(reply, 'Query parameters "date" (YYYY-MM-DD) and "person" (a person name) are required');
         }
 
         try {
@@ -42,6 +43,7 @@ export function registerDiaryTrackingItemsRoutes(
             const state = await readDiaryTrackingItemsState({
                 config,
                 date,
+                person,
                 execution,
             });
 
@@ -139,10 +141,12 @@ export function registerDiaryTrackingItemsRoutes(
             return sendBadRequest(reply, 'Request body must be a JSON object');
         }
 
-        const { date, messageId } = body;
+        const {
+            date, person, messageId,
+        } = body;
 
-        if (!isDateString(date) || !isPositiveInteger(messageId)) {
-            return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD", messageId: positive integer }');
+        if (!isDateString(date) || !isDiaryName(person) || !isPositiveInteger(messageId)) {
+            return sendBadRequest(reply, 'Expected { date: "YYYY-MM-DD", person: a person name, messageId: positive integer }');
         }
 
         try {
@@ -151,6 +155,7 @@ export function registerDiaryTrackingItemsRoutes(
             await setDiaryTrackingItemsMessageId({
                 config,
                 date,
+                person,
                 messageId,
                 execution,
             });

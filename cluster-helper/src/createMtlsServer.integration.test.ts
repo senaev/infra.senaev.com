@@ -153,10 +153,13 @@ beforeAll(async () => {
         obsidianSyncApi,
         familyCalendarApi,
         jobSearchRound: { start: startJobSearchRound },
-        diaryTrackingItemsReminder: {
-            send: sendDiaryTrackingItems,
-            noteChanged: diaryTrackingItemsNoteChanged,
-        },
+        diaryTrackingItemsReminders: [
+            {
+                person: 'senaev',
+                send: sendDiaryTrackingItems,
+                noteChanged: diaryTrackingItemsNoteChanged,
+            },
+        ],
         publicRoutes,
     });
     await server.listen({
@@ -475,8 +478,13 @@ describe('the mTLS server of cluster-helper', () => {
         expect(response.status).toBe(200);
         expect(body).toEqual({
             status: 'ok',
-            result: 'sent',
             date: '2026-12-13',
+            results: [
+                {
+                    person: 'senaev',
+                    result: 'sent',
+                },
+            ],
         });
         expect(sendDiaryTrackingItems).toHaveBeenCalledExactlyOnceWith('2026-12-13');
     });
@@ -489,11 +497,20 @@ describe('the mTLS server of cluster-helper', () => {
         expect(sendDiaryTrackingItems).not.toHaveBeenCalled();
     });
 
-    it('updates the diary tracking items message when obsidian-sync reports a changed daily note', async () => {
-        const changedRequest = postJson({ date: '2026-12-13' });
+    it('updates the diary tracking items message of the person when obsidian-sync reports a changed daily note', async () => {
+        const changedRequest = postJson({
+            date: '2026-12-13',
+            person: 'senaev',
+        });
+        const otherPersonRequest = postJson({
+            date: '2026-12-13',
+            person: 'nobody',
+        });
         const response = await obsidianSyncClient.fetch('/diary-tracking-items/changed', changedRequest);
+        const otherPersonResponse = await obsidianSyncClient.fetch('/diary-tracking-items/changed', otherPersonRequest);
 
         expect(response.status).toBe(200);
+        expect(otherPersonResponse.status).toBe(404);
         expect(diaryTrackingItemsNoteChanged).toHaveBeenCalledExactlyOnceWith('2026-12-13');
     });
 

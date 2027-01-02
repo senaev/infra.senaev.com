@@ -97,8 +97,8 @@ async function change({
     await settle();
 }
 
-/** The dates that cluster-helper was told about, in order. */
-function notified(): DateString[] {
+/** The reports that cluster-helper got, in order. */
+function reports(): { date: DateString; person: string }[] {
     return clusterHelper.fetch.mock.calls.map(([
         path,
         init,
@@ -106,10 +106,14 @@ function notified(): DateString[] {
         expect(path).toBe('/diary-tracking-items/changed');
 
         const text = String(init?.body);
-        const body = JSON.parse(text) as { date: DateString };
 
-        return body.date;
+        return JSON.parse(text) as { date: DateString; person: string };
     });
+}
+
+/** The dates that cluster-helper was told about, in order. */
+function notified(): DateString[] {
+    return reports().map(({ date }) => date);
 }
 
 beforeEach(() => {
@@ -155,6 +159,55 @@ describe('watchDiaryTrackingItemsMessages', () => {
         expect(dates).toEqual([
             YESTERDAY,
             TODAY,
+        ]);
+    });
+
+    it('reports a note once for each person with a message', async () => {
+        await startWatch({
+            yesterday: NOTE_WITHOUT_MESSAGE,
+            today: dailyNoteWith('diary_score-senaev-mood:\ndiary_score-wife-mood:\ntelegram_diary_tracking_items_message-senaev: 77\ntelegram_diary_tracking_items_message-wife: 78\n'),
+        });
+
+        const sent = reports();
+
+        expect(sent).toEqual([
+            {
+                date: TODAY,
+                person: 'senaev',
+            },
+            {
+                date: TODAY,
+                person: 'wife',
+            },
+        ]);
+    });
+
+    it('reports the other people of a note when the report of one fails, and that one again later', async () => {
+        clusterHelper.fetch.mockImplementation((_path, init) => {
+            const text = String(init?.body);
+            const { person } = JSON.parse(text) as { person: string };
+            const response = person === 'wife' ? downResponse() : okResponse();
+
+            return Promise.resolve(response);
+        });
+        await startWatch({
+            yesterday: NOTE_WITHOUT_MESSAGE,
+            today: dailyNoteWith('telegram_diary_tracking_items_message-wife: 78\ntelegram_diary_tracking_items_message-senaev: 77\n'),
+        });
+        const atStart = reports().map(({ person }) => person);
+
+        await passRetryDelay();
+        const afterRetry = reports().map(({ person }) => person);
+
+        expect(atStart).toEqual([
+            'wife',
+            'senaev',
+        ]);
+        expect(afterRetry).toEqual([
+            'wife',
+            'senaev',
+            'wife',
+            'senaev',
         ]);
     });
 

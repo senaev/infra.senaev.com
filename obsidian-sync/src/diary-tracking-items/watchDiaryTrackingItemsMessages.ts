@@ -12,7 +12,7 @@ import { logger } from '../logger';
 import type { VaultStore } from '../vault-store/VaultStore';
 import { createVaultToolsConfig } from '../vault-tools/vaultToolsConfig';
 
-import { readDiaryTrackingItemsMessageIdOfDay } from './diaryTrackingItems';
+import { readDiaryTrackingItemsMessagePeopleOfDay } from './diaryTrackingItems';
 
 export const DIARY_TRACKING_ITEMS_RETRY_DELAY_MS: Milliseconds = 5_000;
 
@@ -27,8 +27,8 @@ function watchedDays(): DateString[] {
 }
 
 /**
- * Reports each change of a daily note that has a diary tracking items message to cluster-helper, so
- * the message follows the scores set from anywhere, e.g. in Obsidian.
+ * Reports each change of a daily note that has a diary tracking items message to cluster-helper, once
+ * for each person with a message, so the message follows the scores set from anywhere, e.g. in Obsidian.
  *
  * The notes of today and yesterday are also reported once at the start, so a change missed while the
  * service was down catches up. A report of a message that is up to date changes nothing.
@@ -45,23 +45,32 @@ export function watchDiaryTrackingItemsMessages({ store, clusterHelper }: {
     let retryTimer: NodeJS.Timeout | undefined;
 
     async function reportDay(date: DateString): Promise<void> {
-        const messageId = await readDiaryTrackingItemsMessageIdOfDay({
+        const people = await readDiaryTrackingItemsMessagePeopleOfDay({
             config,
             date,
             execution: createCommandExecution(),
         });
 
-        if (messageId === null) {
-            return;
-        }
+        // Each person apart, so a failed report does not hold back the others; the day is reported again
+        // when any failed, and a report of a message that is up to date changes nothing.
+        const reports = people.map(async (person) => {
+            const response = await clusterHelper.fetch('/diary-tracking-items/changed', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    date,
+                    person,
+                }),
+            });
 
-        const response = await clusterHelper.fetch('/diary-tracking-items/changed', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ date }),
+            await readStatusResponse(response);
         });
+        const outcomes = await Promise.allSettled(reports);
+        const failure = outcomes.find((outcome) => outcome.status === 'rejected');
 
-        await readStatusResponse(response);
+        if (failure !== undefined) {
+            throw failure.reason;
+        }
     }
 
     async function reportChangedDays(): Promise<void> {
