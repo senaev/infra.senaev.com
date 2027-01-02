@@ -139,7 +139,7 @@ in cluster-helper (a Vault key with the wife's name, or an obsidian-sync route t
   of the person's group. The name without `@` is the person of the value properties
   (`diary_score-<person>-<name>`), so it must pass `isDiaryName`
   (`senaev-utils/src/obsidianDailyNotes/diaryScores.ts`). The notes are `_people/@senaev.md` and
-  `_people/@<wife>.md`. A note like `@senaev-alexei.md` cannot be a person (`-` separates the parts of a
+  `_people/@<wife>.md`. A note like `@<first>-<last>.md` cannot be a person (`-` separates the parts of a
   property), but only notes with the chat property are read, so this does not matter. A note with the
   property and an invalid name is reported like an invalid item note (`onInvalid`, a warning log).
 - The chat ids then leave the repository: `diaryTrackingSenaevChatId` and `diaryTrackingWifeChatId` in
