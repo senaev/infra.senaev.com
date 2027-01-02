@@ -1,5 +1,12 @@
 # Worklog
 
+## 2027-01-02 10:02 — Make the diary-tracking property names consistent
+
+The owner asked to make the `diary_tracking-` prefix consistent across the project's
+frontmatter properties. This is the final project task, after the new Telegram
+reminder has been tested. It covers check and score definitions and daily values,
+along with the rest of the diary-tracking properties.
+
 ## 2027-01-02 09:43 — One cutover for the new diary bot
 
 The owner agreed in chat to have one n8n workflow call obsidian-sync directly at
