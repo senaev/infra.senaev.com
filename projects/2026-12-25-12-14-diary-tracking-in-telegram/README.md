@@ -108,12 +108,16 @@ details of each step are decided when it starts.
     - [ ] Her reminder in her group: see [Reminder in obsidian-sync](#reminder-in-obsidian-sync) below
   - [ ] Every item note lists its people, and the default person is removed
 - [ ] **Use the `diary_tracking-` prefix for every diary-tracking frontmatter property.** Do this
-  after the Telegram cutover and its live test. Rename definition keys to `diary_tracking-score`
-  and `diary_tracking-check`. Use `diary_tracking-score-<person>-<name>` and
-  `diary_tracking-check-<person>-<name>` for daily values. Bring any remaining tracking
-  properties under the same prefix, including score settings and the active bot's message IDs.
-  Update the vault notes, templates, Obsidian plugin, MCP tools, and reminder together. Verify
-  that existing scores, checks, person assignments, and active bot message IDs survive the rename.
+  after the Telegram cutover and its live test.
+  - Item notes declare their ID and type with `diary_tracking-score: mood` or
+    `diary_tracking-check: shower`. They list the applicable people in `diary_tracking-people`.
+  - Daily notes use `diary_tracking-<person>-<id>` for either kind, such as
+    `diary_tracking-senaev-mood: 7`. Readers get the type from the item's definition.
+    Before migrating, verify that IDs are unique across score and check definitions.
+  - Bring remaining tracking properties under the same prefix, including score settings and
+    the active bot's message IDs. Update the vault notes, templates, Obsidian plugin, MCP tools,
+    and reminder together. Verify that scores, checks, person assignments, and active bot
+    message IDs survive the rename.
 
 ## Reminder in obsidian-sync
 
