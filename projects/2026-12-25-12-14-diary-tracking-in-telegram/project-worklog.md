@@ -1,5 +1,14 @@
 # Worklog
 
+## 2027-01-02 09:43 — One cutover for the new diary bot
+
+The owner agreed in chat to have one n8n workflow call obsidian-sync directly at
+20:00 Europe/Madrid. The endpoint initializes the shared daily note once and uses
+the same logic to send the two messages. Each private person note holds the group
+chat ID and the Telegram user ID. A button can set a value only when both IDs
+match. The owner asked to replace the old path in one release before the next
+evening's test. The new bot sends fresh messages and leaves the old messages alone.
+
 ## 2026-12-25 12:58 — Format of check notes decided
 
 The owner asked to start the first step now (chat, 2026-12-25), and chose, from two options each:
