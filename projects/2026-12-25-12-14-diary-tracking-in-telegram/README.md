@@ -251,8 +251,11 @@ Each step is one pull request, up to about 250 changed lines; split a larger one
 
 ### Risks
 
-- While obsidian-sync restarts, presses wait; Telegram keeps updates for 24 hours, so none is lost, and
-  `pollTelegramMessages` confirms an update only after it was handled.
+- While obsidian-sync is stopped, presses wait: Telegram keeps updates for 24 hours and gives them at
+  the next poll. But `pollTelegramMessages` confirms a batch before it handles it and does not repeat a
+  failed handler (its test "reports a failing handler, does not repeat the message and goes on"), so a
+  press that fails, or that was fetched when the process stopped, is lost. This is as today with the
+  webhook: the error is logged, and the person presses again. Do not add a retry for it.
 - If obsidian-sync is down at 20:00, n8n gets an error and reports it to the cluster chat, as now.
 
 ## Verification
