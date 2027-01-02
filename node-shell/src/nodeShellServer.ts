@@ -1,5 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
-import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import type { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
 
@@ -10,7 +10,7 @@ import { registerExecutionRoutes } from './registerExecutionRoutes';
 
 export const PORT = 8443;
 
-export function createNodeShellServer(credentials: Signal<TlsCredentials>, manager: Pick<ExecutionManager, 'start' | 'get' | 'stop'>) {
+export function createNodeShellServer(credentials: ValueSignal<TlsCredentials>, manager: Pick<ExecutionManager, 'start' | 'get' | 'stop'>) {
     const server = createMtlsFastifyServer({
         Fastify,
         logger,

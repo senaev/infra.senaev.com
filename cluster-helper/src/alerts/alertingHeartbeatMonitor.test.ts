@@ -1,4 +1,4 @@
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import {
     afterEach, beforeEach, describe, expect, it, type MockInstance, vi,
 } from 'vitest';
@@ -29,12 +29,12 @@ const MINUTE = 60_000;
 
 let monitor: AlertingHeartbeatMonitor;
 let notify: ReturnType<typeof vi.fn<(markdown: string) => Promise<void>>>;
-let outageReport: Signal<ReportedOutage | null>;
-let dispatchOutage: MockInstance<Signal<ReportedOutage | null>['dispatch']>;
+let outageReport: ValueSignal<ReportedOutage | null>;
+let dispatchOutage: MockInstance<ValueSignal<ReportedOutage | null>['dispatch']>;
 
 /** Starts a monitor, as after a restart of the pod: `reportedOutage` is what the previous run saved. */
 function startMonitor(reportedOutage: ReportedOutage | null): AlertingHeartbeatMonitor {
-    outageReport = new Signal<ReportedOutage | null>(reportedOutage);
+    outageReport = new ValueSignal<ReportedOutage | null>(reportedOutage);
     dispatchOutage = vi.spyOn(outageReport, 'dispatch');
     const newMonitor = createAlertingHeartbeatMonitor({
         notify,

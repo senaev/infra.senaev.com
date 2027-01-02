@@ -1,7 +1,7 @@
 import { formatUtcDateTime } from 'senaev-utils/src/utils/Date/formatUtcDateTime/formatUtcDateTime';
 import { deepEqual } from 'senaev-utils/src/utils/Object/deepEqual/deepEqual';
-import { combineSignalsIntoNewOne } from 'senaev-utils/src/utils/Signal/combineSignalsIntoNewOne/combineSignalsIntoNewOne';
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { combineIntoValueSignal } from 'senaev-utils/src/utils/ValueSignal/combineIntoValueSignal/combineIntoValueSignal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { escapeTelegramMarkdown, telegramBold } from 'senaev-utils/src/utils/TelegramApi/formatTelegramMarkdown/formatTelegramMarkdown';
 
 import { logger } from '../logger';
@@ -26,7 +26,7 @@ type AlertingHeartbeatMonitorOptions = {
     /** Sends a Telegram Markdown message. A rejected promise means the message was not sent. */
     notify: (markdown: string) => Promise<void>;
     /** What the chat was told, kept across restarts. */
-    outageReport: Signal<ReportedOutage | null>;
+    outageReport: ValueSignal<ReportedOutage | null>;
 };
 
 export type AlertingHeartbeatMonitor = {
@@ -67,13 +67,13 @@ export function createAlertingHeartbeatMonitor({
 }: AlertingHeartbeatMonitorOptions): AlertingHeartbeatMonitor {
     // The start counts as a heartbeat: after a restart, wait a full timeout before judging.
     const startedAt = Date.now();
-    const lastHeartbeatAt = new Signal<number | null>(null);
-    const isDown = new Signal(false);
+    const lastHeartbeatAt = new ValueSignal<number | null>(null);
+    const isDown = new ValueSignal(false);
     let checkTimer: NodeJS.Timeout | undefined;
 
     // A heartbeat is required for the recovery: the start of this process counts as one for the
     // timeout, but it does not prove that alerting works again.
-    const { signal: pendingReport } = combineSignalsIntoNewOne(
+    const { valueSignal: pendingReport } = combineIntoValueSignal(
         [
             isDown,
             lastHeartbeatAt,

@@ -10,15 +10,15 @@ import { ANY_VALUE } from '../../../types/assertions/ANY_VALUE';
 import { isTrue } from '../../../types/assertions/isTrue/isTrue';
 import { Latch } from '../../Latch/Latch';
 import { deepEqual } from '../../Object/deepEqual/deepEqual';
-import { Signal } from '../Signal';
+import { ValueSignal } from '../ValueSignal';
 
-import { combineSignalsIntoNewOne } from './combineSignalsIntoNewOne';
+import { combineIntoValueSignal } from './combineIntoValueSignal';
 
-describe('combineSignalsIntoNewOne', () => {
+describe('combineIntoValueSignal', () => {
     it('should combine value signal considering equality function', () => {
-        const firstSignal = new Signal(1);
-        const secondSignal = new Signal(2);
-        const thirdSignal = new Signal(3);
+        const firstSignal = new ValueSignal(1);
+        const secondSignal = new ValueSignal(2);
+        const thirdSignal = new ValueSignal(3);
 
         let equalityCheckerResult = false;
         const calls: unknown[] = [];
@@ -28,7 +28,7 @@ describe('combineSignalsIntoNewOne', () => {
             return equalityCheckerResult;
         };
 
-        const { signal, teardown } = combineSignalsIntoNewOne(
+        const { valueSignal: signal, teardown } = combineIntoValueSignal(
             [
                 firstSignal,
                 secondSignal,
@@ -121,7 +121,7 @@ describe('combineSignalsIntoNewOne', () => {
 
     it('is able to combine only one signal', () => {
         const spy = vi.fn();
-        const originalSignal = new Signal<number[]>([
+        const originalSignal = new ValueSignal<number[]>([
             1,
             2,
             3,
@@ -133,7 +133,7 @@ describe('combineSignalsIntoNewOne', () => {
             return arr.reduce((prev, curr) => prev + curr, 0) % 2 === 0;
         }
 
-        const { signal, teardown } = combineSignalsIntoNewOne([originalSignal], isArraySumEven);
+        const { valueSignal: signal, teardown } = combineIntoValueSignal([originalSignal], isArraySumEven);
 
         signal.subscribe(spy);
 
@@ -186,10 +186,10 @@ describe('combineSignalsIntoNewOne', () => {
 
     it('should pass undefined into combinator for a latch that is not dispatched yet', () => {
         const spy = vi.fn();
-        const numberSignal = new Signal(1);
+        const numberSignal = new ValueSignal(1);
         const stringLatch = new Latch<string>();
 
-        const { signal, teardown } = combineSignalsIntoNewOne(
+        const { valueSignal: signal, teardown } = combineIntoValueSignal(
             [
                 numberSignal,
                 stringLatch,
@@ -245,7 +245,7 @@ describe('combineSignalsIntoNewOne', () => {
 
         latch.dispatch(41);
 
-        const { signal } = combineSignalsIntoNewOne([latch], (a) => (a ?? 0) + 1);
+        const { valueSignal: signal } = combineIntoValueSignal([latch], (a) => (a ?? 0) + 1);
 
         signal.subscribe(spy);
 
@@ -259,7 +259,7 @@ describe('combineSignalsIntoNewOne', () => {
         const firstLatch = new Latch<number>();
         const secondLatch = new Latch<number>();
 
-        const { signal } = combineSignalsIntoNewOne(
+        const { valueSignal: signal } = combineIntoValueSignal(
             [
                 firstLatch,
                 secondLatch,

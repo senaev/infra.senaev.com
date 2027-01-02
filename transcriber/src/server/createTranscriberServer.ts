@@ -3,7 +3,7 @@ import type { Bytes } from 'senaev-utils/src/types/Bytes/Bytes';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 import type { TlsCredentials } from 'senaev-utils/src/utils/mtls/tlsCredentials';
-import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import type { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 
 import { logger } from '../logger';
 import type { TranscriberConfig } from '../tools/transcribeTool';
@@ -19,7 +19,7 @@ const BODY_LIMIT_BYTES: Bytes = 1024 * 1024;
 export async function createTranscriberServer({
     credentials, config, mcpDomain,
 }: {
-    credentials: Signal<TlsCredentials>;
+    credentials: ValueSignal<TlsCredentials>;
     config: TranscriberConfig;
     mcpDomain: string;
 }) {

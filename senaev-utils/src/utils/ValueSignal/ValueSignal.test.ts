@@ -5,13 +5,13 @@ import {
     vi,
 } from 'vitest';
 
-import { Signal } from './Signal';
+import { ValueSignal } from './ValueSignal';
 
-describe('Signal', () => {
+describe('ValueSignal', () => {
     it('should NOT subscribe one function twice', () => {
         const spy = vi.fn();
 
-        const signal = new Signal(0);
+        const signal = new ValueSignal(0);
 
         signal.subscribe(spy);
         signal.subscribe(spy);
@@ -26,7 +26,7 @@ describe('Signal', () => {
     it('default checkToEqualFunction', () => {
         const spy = vi.fn();
 
-        const signal = new Signal(0);
+        const signal = new ValueSignal(0);
 
         signal.subscribe(spy);
 
@@ -48,7 +48,7 @@ describe('Signal', () => {
     it('should use custom checkToEqualFunction (odd/even numbers)', () => {
         const spy = vi.fn();
 
-        const signal = new Signal(0, (a, b) => a % 2 === b % 2);
+        const signal = new ValueSignal(0, (a, b) => a % 2 === b % 2);
 
         const value4 = signal.getValue();
 
@@ -81,7 +81,7 @@ describe('Signal', () => {
         const spy1 = vi.fn();
         const spy2 = vi.fn();
 
-        const signal = new Signal(0);
+        const signal = new ValueSignal(0);
 
         const value = signal.getValue();
 

@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
 
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import { authenticateMtlsCaller, createMtlsServerOptions } from 'senaev-utils/src/utils/mtls/mtlsServer';
 import { createTestCa, issueTestCertificate } from 'senaev-utils/src/utils/mtls/testPki';
@@ -18,7 +18,7 @@ const CALLER_NAME = 'cluster-helper.test.svc.cluster.local';
 let server: Server;
 let origin: string;
 let client: MtlsClient | undefined;
-let clientCredentials: Signal<TlsCredentials>;
+let clientCredentials: ValueSignal<TlsCredentials>;
 const requests: { url: string | undefined; authorization: string | undefined }[] = [];
 
 beforeAll(async () => {
@@ -35,7 +35,7 @@ beforeAll(async () => {
         usage: 'client',
     });
 
-    clientCredentials = new Signal(parseTlsCredentials(issueTestCertificateResult));
+    clientCredentials = new ValueSignal(parseTlsCredentials(issueTestCertificateResult));
     const parsedTlsCredentials = parseTlsCredentials(serverFiles);
     const mtlsServerOptions = createMtlsServerOptions(parsedTlsCredentials);
 

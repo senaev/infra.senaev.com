@@ -1,4 +1,4 @@
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import {
     beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -81,7 +81,7 @@ vi.mock('./alerts/alertingHeartbeatMonitor', () => {
 });
 vi.mock('./alerts/outageReport', () => {
     return {
-        createOutageReport: () => new Signal(null),
+        createOutageReport: () => new ValueSignal(null),
     };
 });
 vi.mock('./familyCalendar/googleCalendarApi', () => {

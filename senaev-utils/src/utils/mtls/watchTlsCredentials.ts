@@ -1,7 +1,7 @@
 import type { Logger } from 'pino';
 
 import { wrapError } from '../Error/wrapError';
-import { Signal } from '../Signal/Signal';
+import { ValueSignal } from '../ValueSignal/ValueSignal';
 
 import {
     isSameTlsFiles,
@@ -18,7 +18,7 @@ export type TlsCredentialsWatcher = {
      * The credentials the service uses now: the first valid ones, or the newest valid renewal.
      * Subscribers get each renewal that is complete and not expired.
      */
-    credentials: Signal<TlsCredentials>;
+    credentials: ValueSignal<TlsCredentials>;
     stop: () => void;
 };
 
@@ -37,7 +37,7 @@ const FILES_UNUSABLE_MESSAGE = '❌ mTLS certificate files cannot be used, keepi
  * are logged once when they expire, because no renewal may arrive to change the files.
  *
  * One watcher serves all the servers and clients of a process: each of them subscribes to the
- * signal. The process that creates the watcher calls `stop()`.
+ * credentials value signal. The process that creates the watcher calls `stop()`.
  *
  * The first read must succeed: without any credentials the service cannot start. If those first
  * credentials are not valid, the service still starts, logs it, and uses the renewed files on
@@ -47,7 +47,7 @@ export async function watchTlsCredentials({ logger }: WatchOptions): Promise<Tls
     let stopped = false;
     const tlsFiles = await readTlsFiles();
     const initialCredentials = parseTlsCredentials(tlsFiles);
-    const credentials = new Signal(initialCredentials);
+    const credentials = new ValueSignal(initialCredentials);
     const watcher: TlsCredentialsWatcher = {
         credentials,
         stop: () => {

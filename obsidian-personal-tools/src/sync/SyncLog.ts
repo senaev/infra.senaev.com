@@ -1,6 +1,6 @@
 import type { UnsignedInteger } from 'senaev-utils/src/types/Number/UnsignedInteger';
 import type { UnixTimeMs } from 'senaev-utils/src/types/Time/UnixTimeMs';
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 
 export type SyncLogLine = {
 	time: UnixTimeMs;
@@ -9,7 +9,7 @@ export type SyncLogLine = {
 
 /** What the sync did on this device since the start of Obsidian. */
 export class SyncLog {
-	readonly lastLine = new Signal<SyncLogLine | null>(null);
+	readonly lastLine = new ValueSignal<SyncLogLine | null>(null);
 	private lines: SyncLogLine[] = [];
 
 	constructor(readonly maxLines: UnsignedInteger) {}

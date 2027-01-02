@@ -6,7 +6,7 @@ import {
     afterAll, beforeAll, describe, expect, it,
 } from 'vitest';
 
-import { Signal } from '../Signal/Signal';
+import { ValueSignal } from '../ValueSignal/ValueSignal';
 
 import { createMtlsFastifyServer } from './createMtlsFastifyServer';
 import { createMtlsClient, type MtlsClient } from './mtlsClient';
@@ -28,7 +28,7 @@ async function startServer(allowedCallers: readonly string[]): Promise<string> {
     const server = createMtlsFastifyServer({
         Fastify,
         logger,
-        credentials: new Signal(parseTlsCredentials(serverFiles)),
+        credentials: new ValueSignal(parseTlsCredentials(serverFiles)),
         allowedCallers,
         logController: undefined,
     });
@@ -51,7 +51,7 @@ async function startClient(origin: string, serviceName: string): Promise<MtlsCli
     });
     const client = createMtlsClient({
         origin,
-        credentials: new Signal(parseTlsCredentials(issueTestCertificateResult)),
+        credentials: new ValueSignal(parseTlsCredentials(issueTestCertificateResult)),
         responseTimeoutMs: undefined,
     });
 

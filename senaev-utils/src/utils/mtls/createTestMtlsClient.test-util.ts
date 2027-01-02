@@ -1,4 +1,4 @@
-import { Signal } from '../Signal/Signal';
+import { ValueSignal } from '../ValueSignal/ValueSignal';
 
 import { createMtlsClient, type MtlsClient } from './mtlsClient';
 import { issueTestCertificate, type TestCa } from './testPki';
@@ -16,7 +16,7 @@ export async function createTestMtlsClient({
 
     return createMtlsClient({
         origin,
-        credentials: new Signal(parseTlsCredentials(files)),
+        credentials: new ValueSignal(parseTlsCredentials(files)),
         responseTimeoutMs: undefined,
     });
 }

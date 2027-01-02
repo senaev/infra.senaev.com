@@ -1,6 +1,6 @@
 import type { SubscribableValue } from '../../types/SubscribableValue';
 
-import type { SignalCallback } from './SignalCallback';
+import type { ValueSignalCallback } from './ValueSignalCallback';
 
 /**
  * EventEmitter with consistent value, alternative to BehaviorSubject from RxJS
@@ -8,10 +8,10 @@ import type { SignalCallback } from './SignalCallback';
  * This class has been designed on a base of SolidJS reactive signal pattern https://www.solidjs.com/docs/latest/api#createsignal
  * and signal-js EventEmitter library https://www.npmjs.com/package/signal-js
  *
- * Allows to create and combine business logic into reactive Signals and use them in React.context via useSignal hook
+ * Allows to create and combine business logic into reactive ValueSignals and use them in React.context via useValueSignal hook
  */
-export class Signal<T> implements SubscribableValue<T> {
-    private readonly callbacks: Set<SignalCallback<T>> = new Set<SignalCallback<T>>();
+export class ValueSignal<T> implements SubscribableValue<T> {
+    private readonly callbacks: Set<ValueSignalCallback<T>> = new Set<ValueSignalCallback<T>>();
 
     public constructor(
         private _value: T,
@@ -23,7 +23,7 @@ export class Signal<T> implements SubscribableValue<T> {
         return this._value;
     }
 
-    public subscribe(callback: SignalCallback<T>): VoidFunction {
+    public subscribe(callback: ValueSignalCallback<T>): VoidFunction {
         this.callbacks.add(callback);
 
         return () => {
@@ -43,7 +43,7 @@ export class Signal<T> implements SubscribableValue<T> {
         }
     }
 
-    public unsubscribe(callback: SignalCallback<T>): void {
+    public unsubscribe(callback: ValueSignalCallback<T>): void {
         this.callbacks.delete(callback);
     }
 }

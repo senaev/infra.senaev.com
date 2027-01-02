@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import Fastify, {
     type FastifyBaseLogger, type FastifyInstance, LogController,
 } from 'fastify';
-import type { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import type { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createMtlsFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsFastifyServer';
 import { createMtlsScopeForFastifyServer } from 'senaev-utils/src/utils/mtls/createMtlsScopeForFastifyServer';
 import { TRAEFIK, VMAGENT } from 'senaev-utils/src/utils/mtls/MTLS_CLIENTS';
@@ -45,7 +45,7 @@ export async function createServers({
     handle, credentials, logger,
 }: {
     handle: NextRequestHandler;
-    credentials: Signal<TlsCredentials>;
+    credentials: ValueSignal<TlsCredentials>;
     logger: FastifyBaseLogger;
 }) {
     const mtlsServer = createMtlsFastifyServer({

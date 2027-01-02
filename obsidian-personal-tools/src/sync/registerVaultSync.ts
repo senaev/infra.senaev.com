@@ -4,8 +4,8 @@ import { createHttpSyncApi, type SyncHttpRequest } from 'senaev-utils/src/obsidi
 import { startSyncLoop, type SyncLoop } from 'senaev-utils/src/obsidianSync/startSyncLoop';
 import { isInSettingsFolder } from 'senaev-utils/src/obsidianSync/syncedPaths';
 import { stringifyUnknownError } from 'senaev-utils/src/utils/Error/stringifyUnknownError/stringifyUnknownError';
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
-import { subscribeSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/Signal/subscribeSignalAndCallWithCurrentValue/subscribeSignalAndCallWithCurrentValue';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
+import { subscribeValueSignalAndCallWithCurrentValue } from 'senaev-utils/src/utils/ValueSignal/subscribeValueSignalAndCallWithCurrentValue/subscribeValueSignalAndCallWithCurrentValue';
 import { createSettingsFileSystem } from './createSettingsFileSystem';
 import { createVaultFileSystem } from './createVaultFileSystem';
 import { describeSyncAction } from './describeSyncAction';
@@ -53,9 +53,9 @@ function sendRequest({ token, request, signal }: {
 }
 
 /** The sync is on in a vault that has the token. Returns the status. */
-export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
+export function registerVaultSync(plugin: Plugin): ValueSignal<VaultSyncStatus> {
 	const { app } = plugin;
-	const status = new Signal<VaultSyncStatus>({ type: 'off' });
+	const status = new ValueSignal<VaultSyncStatus>({ type: 'off' });
 	const log = new SyncLog(MAX_LOG_LINES);
 	let running: RunningSync | null = null;
 	let lastRestart = Promise.resolve();
@@ -161,7 +161,7 @@ export function registerVaultSync(plugin: Plugin): Signal<VaultSyncStatus> {
 
 	const statusBarItem = plugin.addStatusBarItem();
 
-	plugin.register(subscribeSignalAndCallWithCurrentValue(status, (currentStatus) => {
+	plugin.register(subscribeValueSignalAndCallWithCurrentValue(status, (currentStatus) => {
 		setIcon(statusBarItem, STATUS_ICONS[currentStatus.type]);
 		setTooltip(statusBarItem, describeSyncStatus(currentStatus), { placement: 'top' });
 	}));

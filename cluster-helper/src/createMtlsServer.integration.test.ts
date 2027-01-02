@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 
 import type { FastifyPluginAsync } from 'fastify';
-import { Signal } from 'senaev-utils/src/utils/Signal/Signal';
+import { ValueSignal } from 'senaev-utils/src/utils/ValueSignal/ValueSignal';
 import { createMtlsClient, type MtlsClient } from 'senaev-utils/src/utils/mtls/mtlsClient';
 import {
     CONNECTION_CLOSED_BY_SERVER, createTestCa, fetchWithoutClientCertificate, issueTestCertificate, type TestCa,
@@ -104,7 +104,7 @@ let serverFiles: TlsFiles;
 function createClient(files: TlsFiles): MtlsClient {
     return createMtlsClient({
         origin,
-        credentials: new Signal(parseTlsCredentials(files)),
+        credentials: new ValueSignal(parseTlsCredentials(files)),
         responseTimeoutMs: undefined,
     });
 }
@@ -145,7 +145,7 @@ beforeAll(async () => {
         usage: 'server',
     });
     server = await createMtlsServer({
-        credentials: new Signal(parseTlsCredentials(serverFiles)),
+        credentials: new ValueSignal(parseTlsCredentials(serverFiles)),
         alertingHeartbeatMonitor: { recordHeartbeat },
         obsidianSyncApi,
         familyCalendarApi,
